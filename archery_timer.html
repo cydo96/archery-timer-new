@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Archery Timer & Score Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #222; color: #fff; }
+    .container { padding: 20px; max-width: 800px; margin: auto; }
+    h1 { text-align: center; }
+    .timer { font-size: 120px; text-align: center; margin: 30px 0; }
+    .line { font-size: 30px; text-align: center; }
+    .end { font-size: 26px; text-align: center; margin-bottom: 20px; }
+
+    .btn {
+        background: #444; color: #fff; padding: 12px 20px; margin: 5px;
+        border: none; font-size: 18px; cursor: pointer; border-radius: 6px;
+    }
+    .btn:hover { background: #555; }
+    .score-input { display: flex; margin-bottom: 8px; }
+    .score-input input { flex: 1; padding: 8px; margin-left: 8px; }
+
+    .projector-mode { 
+        position: fixed; inset: 0; background: #000; color: #fff; 
+        display: none; flex-direction: column; justify-content: center; align-items: center;
+    }
+
+    .projector-timer { font-size: 220px; }
+    .projector-line { font-size: 60px; margin-top: 20px; }
+    .projector-end { font-size: 60px; margin-top: 10px; }
+</style>
+
+</head>
+<body>
+
+<div class="container">
+
+<h1>Archery Timer + Score System</h1>
+
+<div class="timer" id="timer">02:00</div>
+<div class="line" id="lineDisplay">Line: A</div>
+<div class="end" id="endDisplay">End: 1</div>
+
+<div style="text-align:center;">
+    <button class="btn" onclick="startTimer()">Start</button>
+    <button class="btn" onclick="resetTimer()">Reset</button>
+    <button class="btn" onclick="lineDone()">Line Done</button>
+    <button class="btn" onclick="toggleProjector()">Projector Mode</button>
+</div>
+
+<hr>
+
+<h2>Archer Names & End Scores (Active Line Only)</h2>
+
+<div id="archerList"></div>
+
+<div style="text-align:center;">
+    <button class="btn" onclick="addArcher()">Add Archer</button>
+    <button class="btn" onclick="exportScores()">Export Scores</button>
+</div>
+
+</div>
+
+<!-- PROJECTOR MODE -->
+<div id="projector" class="projector-mode">
+    <div class="projector-timer" id="projTimer">02:00</div>
+    <div class="projector-line" id="projLine">Line: A</div>
+    <div class="projector-end" id="projEnd">End: 1</div>
+</div>
+
+<script>
+// ===== TIMER SYSTEM =====
+let totalTime = 120;
+let timeLeft = totalTime;
+let timerRunning = false;
+let currentLine = "A";
+let endNumber = 1;
+let lineAFinished = false;
+let lineBFinished = false;
+let interval = null;
+
+function updateDisplays() {
+    let minutes = Math.floor(timeLeft / 60);
+    let seconds = timeLeft % 60;
+    let display = `${minutes}:${seconds.toString().padStart(2,"0")}`;
+
+    document.getElementById("timer").textContent = display;
+    document.getElementById("projTimer").textContent = display;
+
+    document.getElementById("lineDisplay").textContent = "Line: " + currentLine;
+    document.getElementById("projLine").textContent = "Line: " + currentLine;
+
+    document.getElementById("endDisplay").textContent = "End: " + endNumber;
+    document.getElementById("projEnd").textContent = "End: " + endNumber;
+
+    if (timeLeft <= 20 && timeLeft > 0) {
+        document.getElementById("timer").style.color = "orange";
+        document.getElementById("projTimer").style.color = "orange";
+    } else if (timeLeft === 0) {
+        document.getElementById("timer").style.color = "red";
+        document.getElementById("projTimer").style.color = "red";
+        beep();
+    } else {
+        document.getElementById("timer").style.color = "white";
+        document.getElementById("projTimer").style.color = "white";
+    }
+}
+
+function startTimer() {
+    if (timerRunning) return;
+    timerRunning = true;
+
+    interval = setInterval(() => {
+        if (timeLeft > 0) {
+            timeLeft--;
+            updateDisplays();
+        } else {
+            clearInterval(interval);
+            timerRunning = false;
+        }
+    }, 1000);
+}
+
+function resetTimer() {
+    clearInterval(interval);
+    timerRunning = false;
+    timeLeft = totalTime;
+    updateDisplays();
+}
+
+function beep() {
+    let audio = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAABCxAgAEABAAZGF0YQAAAAA=");
+    audio.play();
+}
+
+// ===== LINE + END SYSTEM =====
+function lineDone() {
+    if (currentLine === "A") {
+        lineAFinished = true;
+        currentLine = "B";
+    } else {
+        lineBFinished = true;
+    }
+    updateDisplays();
+
+    if (lineAFinished && lineBFinished) {
+        endNumber++;
+        lineAFinished = false;
+        lineBFinished = false;
+        currentLine = "A";
+        resetTimer();
+        clearScores();
+        updateDisplays();
+    }
+}
+
+// ===== ARCHER SYSTEM =====
+let archers = [];
+
+function addArcher() {
+    if (archers.length >= 30) return;
+
+    let name = prompt("Archer Name:");
+    if (!name) return;
+
+    archers.push({ name: name, total: 0 });
+
+    rebuildArcherList();
+}
+
+function rebuildArcherList() {
+    let div = document.getElementById("archerList");
+    div.innerHTML = "";
+
+    archers.forEach((a,i) => {
+        let row = document.createElement("div");
+        row.className = "score-input";
+
+        row.innerHTML = `
+            <label>${a.name}</label>
+            <input type="number" placeholder="Score this end" id="score${i}">
+        `;
+        div.appendChild(row);
+    });
+}
+
+function clearScores() {
+    archers.forEach((a,i) => {
+        let inp = document.getElementById("score" + i);
+        if (inp && inp.value !== "") {
+            a.total += parseInt(inp.value);
+        }
+    });
+    rebuildArcherList();
+}
+
+// ===== EXPORT SYSTEM =====
+function exportScores() {
+    let data = [...archers].sort((a,b)=>b.total - a.total);
+
+    let csv = "Archer,Total Score\n";
+    data.forEach(x => {
+        csv += `${x.name},${x.total}\n`;
+    });
+
+    let blob = new Blob([csv], {type:"text/csv"});
+    let url = URL.createObjectURL(blob);
+    let a = document.createElement("a");
+    a.href = url;
+    a.download = "scores.csv";
+    a.click();
+}
+
+// ===== PROJECTOR MODE =====
+function toggleProjector() {
+    let proj = document.getElementById("projector");
+    proj.style.display = (proj.style.display === "flex") ? "none" : "flex";
+}
+
+updateDisplays();
+</script>
+
+</body>
+</html>
